@@ -63,7 +63,7 @@ export class Application extends Adw.Application {
   constructor() {
     super({
       application_id: "com.vixalien.sticky",
-      flags: Gio.ApplicationFlags.DEFAULT_FLAGS,
+      flags: Gio.ApplicationFlags.HANDLES_COMMAND_LINE,
     });
 
     GLib.set_application_name(_("Sticky Notes"));
@@ -174,14 +174,34 @@ export class Application extends Adw.Application {
     super.vfunc_shutdown();
   }
 
+  public vfunc_command_line(command_line: Gio.ApplicationCommandLine) {
+    const options = command_line.get_options_dict();
+
+    // Remote invocations carry their own options. Copy them to this primary
+    // instance so `sticky -n` and `sticky -a` work while Sticky is running.
+    this.show_all_notes = options.contains("all-notes");
+    this.open_new_note = options.contains("new-note");
+
+    this.activate();
+    return 0;
+  }
+
   public vfunc_activate() {
+    const should_show_all_notes = this.show_all_notes;
+    const should_open_new_note = this.open_new_note;
+
+    // Activation options apply to one invocation only, including options
+    // received from a remote process.
+    this.show_all_notes = false;
+    this.open_new_note = false;
+
     // this is used to track if there is atleast one window open. id there isn't,
     // we show the all_notes
     let has_one_open = false;
 
-    if (this.show_all_notes) {
+    if (should_show_all_notes) {
       this.all_notes();
-    } else if (this.open_new_note) {
+    } else if (should_open_new_note) {
       this.new_note();
     } else {
       if (settings.get_boolean("show-all-notes")) this.all_notes();
